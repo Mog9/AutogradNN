@@ -20,7 +20,7 @@ class Tensor:
                 grads_to_parents = t.grad_fn.backward(t.grad, t.parents)
                 for parent, grad in zip(t.parents, grads_to_parents):
                     if parent.requires_grad:
-                        grad = unbroadcast(grad, parent.data.shape)  # <- always apply
+                        grad = unbroadcast(grad, parent.data.shape)
                         if parent.grad is None:
                             parent.grad = grad
                         else:
@@ -87,6 +87,7 @@ class AddFuntion:
     def backward(self, grad_output, parents):
         return grad_output, grad_output
 
+
 class MulFunction:
     def forward(self, x, y):
         out = Tensor(x.data * y.data, requires_grad=(x.requires_grad or y.requires_grad))
@@ -100,6 +101,7 @@ class MulFunction:
         dy = grad_output * x.data
         return unbroadcast(dx, x.data.shape), unbroadcast(dy, y.data.shape)
 
+
 class SubFunction:
     def forward(self, x, y):
         out = Tensor(x.data - y.data, requires_grad=(x.requires_grad or y.requires_grad))
@@ -109,6 +111,7 @@ class SubFunction:
 
     def backward(self, grad_output, parents):
         return grad_output, -grad_output
+
 
 class DivFunction:
     def forward(self, x, y):
@@ -120,6 +123,7 @@ class DivFunction:
     def backward(self, grad_output, parents):
         x, y = parents
         return grad_output * (1 / y.data), grad_output * (-x.data / (y.data ** 2))
+
 
 class PowFunction:
     def __init__(self, n):
@@ -135,6 +139,7 @@ class PowFunction:
         x, = parents
         return grad_output * (self.n * (x.data ** (self.n - 1))),
 
+
 class ExpFunction:
     def forward(self, x):
         out = Tensor(np.exp(x.data), requires_grad=x.requires_grad)
@@ -146,6 +151,7 @@ class ExpFunction:
         x, = parents
         return grad_output * np.exp(x.data),
 
+
 class LogFunction:
     def forward(self, x):
         out = Tensor(np.log(x.data), requires_grad=x.requires_grad)
@@ -156,6 +162,7 @@ class LogFunction:
     def backward(self, grad_output, parents):
         x, = parents
         return grad_output * (1 / x.data),
+
 
 class MatMulFunction:
     def forward(self, x, y):
@@ -171,6 +178,7 @@ class MatMulFunction:
         grad_y = np.matmul(x.data.T, grad_output) if y.requires_grad else None
         return grad_x, grad_y
 
+
 class SumFunction:
     def forward(self, x):
         out = Tensor(np.array(x.data.sum()), requires_grad=x.requires_grad)
@@ -181,6 +189,7 @@ class SumFunction:
     def backward(self, grad_output, parents):
         (x,) = parents
         return grad_output * np.ones_like(x.data),
+
 
 class ReLUFunction:
     def forward(self, x):
@@ -210,6 +219,17 @@ class SigmoidFunction:
         grad_x = grad_output * sig * (1 - sig)
         return (grad_x),
 
+
+#unbroadcast
+def unbroadcast(grad, shape):
+    while len(grad.shape) > len(shape):
+        grad = grad.sum(axis=0)
+    for i, dim in enumerate(shape):
+        if dim == 1:
+            grad = grad.sum(axis=i, keepdims=True)
+    return grad
+
+
 #topo sort for deep graphs
 def topological_sort(tensor):
     visited = set()
@@ -224,12 +244,3 @@ def topological_sort(tensor):
 
     build(tensor)
     return order
-
-#unbroadcast
-def unbroadcast(grad, shape):
-    while len(grad.shape) > len(shape):
-        grad = grad.sum(axis=0)
-    for i, dim in enumerate(shape):
-        if dim == 1:
-            grad = grad.sum(axis=i, keepdims=True)
-    return grad
