@@ -244,3 +244,5 @@ def topological_sort(tensor):
 
     build(tensor)
     return order
+
+#can now handle reasonably complex computational graphs, need nn to next
