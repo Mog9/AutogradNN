@@ -66,14 +66,21 @@ class Tensor:
             other = Tensor(other)
         return MatMulFunction().forward(self, other)
     
-    def sum(self):
-        return SumFunction().forward(self)
+    def sum(self, axis=None, keepdims=False):
+        return SumFunction(axis, keepdims).forward(self)
     
     def relu(self):
         return ReLUFunction().forward(self)
     
     def sigmoid(self):
         return SigmoidFunction().forward(self) 
+
+    def __matmul__(self, other):
+        if not isinstance(other, Tensor):
+            other = Tensor(other)
+        return self.matmul(other)
+    def __neg__(self):
+        return self * Tensor(-1.0)
 
 
 #math
@@ -180,15 +187,25 @@ class MatMulFunction:
 
 
 class SumFunction:
+    def __init__(self, axis=None, keepdims=False):
+        self.axis = axis
+        self.keepdims = keepdims
+        self.input_shape = None
+
     def forward(self, x):
-        out = Tensor(np.array(x.data.sum()), requires_grad=x.requires_grad)
+        self.input_shape = x.data.shape
+        out = Tensor(
+            np.array(x.data.sum(axis=self.axis, keepdims=self.keepdims)),
+            requires_grad=x.requires_grad
+        )
         out.parents = [x]
         out.grad_fn = self
         return out
 
     def backward(self, grad_output, parents):
         (x,) = parents
-        return grad_output * np.ones_like(x.data),
+        grad = grad_output * np.ones_like(x.data)
+        return (grad,)
 
 
 class ReLUFunction:
